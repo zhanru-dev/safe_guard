@@ -9,7 +9,7 @@ tqdm
 
 # vision stack (compatible with NumPy 1.26)
 opencv-contrib-python==4.8.1.78
-mediapipe==0.10.14
+mediapipe==0.10.15
 
 pyyaml
 torch
