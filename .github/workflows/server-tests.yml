@@ -44,5 +44,8 @@ jobs:
       - name: Run canonical torch-free tests
         run: bash ops/scripts/run_canonical_tests.sh torch-free
 
+      - name: Run API contract tests
+        run: bash ops/scripts/run_canonical_tests.sh contract
+
       - name: Run canonical frontend tests
         run: bash ops/scripts/run_canonical_tests.sh frontend
