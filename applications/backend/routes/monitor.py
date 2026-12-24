@@ -165,6 +165,7 @@ def _compact_monitor_response(resp: Dict[str, Any], mode: str) -> Dict[str, Any]
 
 
 @router.post("/api/monitor/reset_session")
+@router.post("/api/v1/monitor/reset_session")
 def reset_session(session_id: str = Query(...)) -> Dict[str, Any]:
     """Reset per-session tracker state for the supplied monitor session id."""
 
@@ -172,6 +173,7 @@ def reset_session(session_id: str = Query(...)) -> Dict[str, Any]:
 
 
 @router.post("/api/monitor/predict_window")
+@router.post("/api/v1/monitor/predict_window")
 def predict_window(payload: MonitorPredictPayload = Body(...)) -> Dict[str, Any]:
     """Score one monitor window and return the API prediction contract.
 
@@ -613,6 +615,7 @@ def predict_window(payload: MonitorPredictPayload = Body(...)) -> Dict[str, Any]
 
 
 @router.websocket("/api/monitor/ws")
+@router.websocket("/api/v1/monitor/ws")
 async def monitor_ws(websocket: WebSocket):
     """Serve monitor predictions over a persistent WebSocket connection.
 
