@@ -74,7 +74,8 @@ Open <http://localhost:3000>. To stop, run `make stop-dev`.
 **Tests:**
 
 ```bash
-bash ops/scripts/run_canonical_tests.sh all
+bash ops/scripts/run_canonical_tests.sh torch-free   # core Python tests, as in CI
+bash ops/scripts/run_canonical_tests.sh frontend     # frontend tests
 ```
 
 There are more than 200 Python tests for the API, the data pipeline and the alert rules. GitHub Actions runs a core set of them, with the frontend checks, on each push.
