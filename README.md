@@ -1,397 +1,99 @@
-# Safe Guard Fall Detection
+# Safe Guard
 
-This repository is a pose-based fall
-detection system. It provides a runnable frontend and backend that demonstrate
-the core project idea: detecting fall-related behaviour from pose-window input
-and presenting the result through a monitoring interface.
+**A web app that detects falls from body movement**, using a webcam or recorded clips. It was my final-year project for BSc Computer Science at Goldsmiths, University of London.
 
-## Quick Links
+> **Live demo:** [fall-detection-frontend.onrender.com](https://fall-detection-frontend.onrender.com/). No sign-in and no camera needed: see [Try it](#try-it).
 
-- GitHub repository: project source repository for record-keeping and marking
-  [Open GitHub repository](https://github.com/RuZhan2024/Final_Project)
-- Final tagged snapshot: `assignment3-final`
-- Live project: deployed web app for interactive evaluation
-  [Open live project](https://fall-detection-frontend.onrender.com/)
-- Recorded demo: short walkthrough video of the deployed system
-  [Open recorded demo](https://goldsmithscollege-my.sharepoint.com/:v:/g/personal/gru001_campus_goldsmiths_ac_uk/IQBrDgxxknESS6ZryqXdWqG_AVKusWzPt3W8FpREDEV13y4?nav=eyJyZWZlcnJhbEluZm8iOnsicmVmZXJyYWxBcHAiOiJPbmVEcml2ZUZvckJ1c2luZXNzIiwicmVmZXJyYWxBcHBQbGF0Zm9ybSI6IldlYiIsInJlZmVycmFsTW9kZSI6InZpZXciLCJyZWZlcnJhbFZpZXciOiJNeUZpbGVzTGlua0NvcHkifX0&e=QO0ipZ)
-- Replay clips: clips used in `Monitor` -> `Replay Mode`
-  [Open replay clips](https://goldsmithscollege-my.sharepoint.com/:f:/g/personal/gru001_campus_goldsmiths_ac_uk/IgBguPeopCB5SKbuR_vhvGBBAYZKJjXrEhQrDEm9ZfMWehY?e=yuLoZd)
-- Realtime recordings: self-recorded realtime test videos; `.mp4` trimmed,
-  `.mov` full-length
-  [Open realtime recordings](https://goldsmithscollege-my.sharepoint.com/:f:/g/personal/gru001_campus_goldsmiths_ac_uk/IgAqe_2PLr2tQrwpqtW7skyGAaq1mAmS2MeDGhBJZ6rAFqw?e=CX4g7S)
+![The Live Monitor page: a skeleton drawn from a recorded clip, the prediction "Fall", and a timeline that turns from green to red](artifacts/figures/report_current/ui_monitor_replay.png)
 
-## Recommended Assessment Path
+**In short:**
 
-Use the project in this order for the clearest evaluation path:
+- **Frontend:** React and TypeScript, with live pose tracking in the browser.
+- **Backend:** a FastAPI service that runs the model and stores events.
+- **Machine learning:** a PyTorch model trained and compared on public fall datasets.
 
-1. Open the live project to review the deployed interface and available pages.
-2. Watch the recorded demo for a guided walkthrough of the end-to-end system.
-3. Review the replay clips used in `Monitor` -> `Replay Mode`.
-4. Review the self-recorded realtime videos as supporting evidence for the
-   realtime monitoring path.
-5. Use [Quick Start](#quick-start) only if a local run is needed.
+## Try it
 
-## What This Software Does
+1. Open the [Live Monitor](https://fall-detection-frontend.onrender.com/monitor).
+2. Choose **Replay Mode**, and pick a clip. `corridor_back_1.mp4` shows a fall; `corridor_walk_1.mp4` shows normal walking.
+3. Choose **Play Replay**. Watch the prediction and the timeline change as the clip plays.
 
-Safe Guard monitors human pose windows and classifies whether the observed
-behaviour is consistent with a fall, an uncertain fall-like event, or normal
-activity. The system exposes that behaviour through a web UI with live and
-replay monitoring modes.
+To use your own webcam, choose **Realtime Mode** instead.
 
-## Core Features Implemented
+## What it does
 
-- live monitoring page with browser camera input
-- replay monitoring page for end-to-end demonstration with promoted clips
-- FastAPI backend for runtime inference and monitor responses
-- React frontend for dashboard, monitor, events, and settings workflows
-- prediction timeline and runtime model information display
-- settings flow for dataset, model, operating point, and notification toggles
-- event history and skeleton replay viewing for stored events
-- optional persistent workflows through SQLite or Docker/MySQL mode
+| Page             | What you can do                                                      |
+| ---------------- | -------------------------------------------------------------------- |
+| **Live Monitor** | Run detection on a webcam or a recorded clip, and see each result    |
+| **Events**       | Look through past events, review them, and replay the saved skeleton |
+| **Dashboard**    | See whether monitoring is on and how fast the backend answers        |
+| **Settings**     | Change the detection and notification settings                       |
 
-## System Requirements
+## How it works
 
-### Recommended local demo path
+```mermaid
+flowchart LR
+  video["Webcam or clip"] --> pose["MediaPipe Pose<br/>in the browser"]
+  pose -->|"body points over time"| api["FastAPI backend"]
+  api --> model["PyTorch model (TCN)<br/>probability of a fall"]
+  model --> rules["Alert rules"]
+  rules -->|"normal, uncertain or fall"| ui["React interface"]
+  rules --> db[("SQLite or MySQL<br/>event history")]
+```
 
-- Python `3.10+`
-- Python `3.10.x` recommended for dependency compatibility on a fresh machine
-- `pip`, `setuptools`, and `wheel` are upgraded automatically inside `.venv`
-- Node.js `22.x` with npm
-- Node `22.22.0` recommended for frontend parity
-- npm `10.x` recommended
+- **The browser finds the pose.** Detection uses body points (a skeleton), not the picture itself.
+- **The model reads movement over time.** Each prediction uses a window of 48 frames, about two seconds.
+- **One high score is not enough.** Scores are smoothed, and at least 2 of the last 3 must be high before the app reports a fall. A 30-second pause then stops repeated alerts. This reduces false alarms.
 
-### Full persistent-system path
+## Results
 
-- Docker Desktop or Docker Engine with `docker compose`
+I compared two kinds of model, a TCN (temporal convolutional network) and CTR-GCN (a graph network for skeletons), each trained with five random seeds. The app uses the TCN.
 
-## Quick Start
+On the 24 demo clips, with the settings chosen in May 2026:
 
-Use this path for the fastest local run.
+|                   | Reported as a fall | Not reported |
+| ----------------- | ------------------ | ------------ |
+| **12 falls**      | 12                 | 0            |
+| **12 non-falls**  | 2                  | 10           |
 
-1. From the repository root, run the command for your platform:
+**Read these numbers with care.** The set is small, and I also used these clips to choose the final model, so this is not an independent test. Results on new people and rooms may be worse.
 
-   ```bash
-   # macOS / Linux
-   make bootstrap-dev
-   ```
+## Run it locally
 
-   ```powershell
-   # Windows PowerShell
-   .\ops\scripts\dev.ps1 bootstrap
-   ```
-
-   ```bash
-   # Universal fallback on any platform with Python 3.10+
-   python ops/scripts/dev.py bootstrap
-   ```
-
-   The bootstrap script automatically looks for a compatible Python `3.10+`
-   interpreter, including common Homebrew and `pyenv` installations.
-
-   If your machine has multiple Python versions installed, prefer:
-
-   ```bash
-   PY_BIN=python3.10 make bootstrap-dev
-   ```
-
-   If you use `pyenv`, make sure `python3.10` resolves to an installed Python
-   `3.10.x` interpreter before running the command.
-
-2. Open:
-   - frontend: `http://localhost:3000`
-   - backend health check: `http://127.0.0.1:8000/api/health`
-3. In the frontend, go to `Monitor`.
-4. Select `Replay Mode`.
-5. Choose a replay clip.
-6. Click `Play Replay`.
-7. Observe:
-   - current prediction output
-   - prediction timeline updates
-   - runtime model information
-
-Recommended runtime preset:
-
-- dataset: `caucafall`
-- model: `TCN`
-- operating point: `OP-2`
-
-This path does not require MySQL, external credentials, or raw dataset
-downloads.
-
-This is the recommended local setup path for assessment and handover.
-
-To stop the local run:
+You need Python 3.10 or later, and Node.js 22.
 
 ```bash
-make stop-dev
+make bootstrap-dev     # installs everything, then starts the backend and frontend
 ```
 
-On Windows PowerShell:
+Open <http://localhost:3000>. To stop, run `make stop-dev`.
 
-```powershell
-.\ops\scripts\dev.ps1 stop
-```
+- **On Windows:** `.\ops\scripts\dev.ps1 bootstrap`
+- **With MySQL, in Docker:** `docker compose up`
 
-## Setup And Run
-
-Run all commands from the repository root.
-
-### Option A: Recommended local demo mode
-
-See [Quick Start](#quick-start).
-
-This option is the recommended local demo path and uses:
-
-- `make bootstrap-dev` for first-time setup and startup
-- `make dev` if `.venv` and `applications/frontend/node_modules` already exist
-
-Notes:
-
-- this mode does not require MySQL
-- the intended local demo database backend is SQLite via `DB_BACKEND=sqlite`
-- no login or test credentials are required
-- no raw dataset download is required for the default demo path
-
-### Option B: Full persistent-system mode
-
-Use this when database-backed persistence needs to be demonstrated.
+**Tests:**
 
 ```bash
-docker compose up
+bash ops/scripts/run_canonical_tests.sh torch-free   # core Python tests, as in CI
+bash ops/scripts/run_canonical_tests.sh frontend     # frontend tests
 ```
 
-Open:
+There are more than 200 Python tests for the API, the data pipeline and the alert rules. GitHub Actions runs a core set of them, with the frontend checks, on each push.
 
-- frontend: `http://localhost:3000`
-- backend health check: `http://127.0.0.1:8000/api/health`
-
-This starts:
-
-- `frontend`
-- `backend`
-- `mysql`
-
-If port `3306` is already in use:
-
-```bash
-MYSQL_PORT=3307 docker compose up
-```
-
-## How To Use The System
-
-### Monitor page
-
-Use this page to demonstrate the main project feature.
-
-- `Realtime Mode`
-  - starts browser-camera monitoring
-  - shows the current prediction, pose overlay, and runtime status
-- `Replay Mode`
-  - loads a replay clip and runs the end-to-end detection path
-  - is the recommended mode for a stable end-to-end demo
-
-Expected result:
-
-- the prediction state updates as the clip or live input progresses
-- the timeline bar records recent prediction windows
-- the model information card shows runtime thresholds and monitor parameters
-
-### Dashboard page
-
-Use this page to show:
-
-- system summary
-- whether monitoring is enabled
-- latest backend latency
-- whether the frontend can reach the backend
-
-### Events page
-
-Use this page to show:
-
-- stored events
-- filterable event history
-- review status updates
-- skeleton replay for stored event clips when available
-
-### Settings page
-
-Use this page to show:
-
-- dataset selection
-- model selection
-- operating point selection
-- notification toggle behaviour
-- caregiver/Telegram configuration
-
-## Validation
-
-### Basic runtime check
-
-Backend health endpoint:
+## Project layout
 
 ```text
-http://127.0.0.1:8000/api/health
+applications/frontend   React interface
+applications/backend    FastAPI service: routes, detection logic, storage
+ml                      training, evaluation and calibration
+qa/tests                Python tests
+ops                     scripts, settings, and the deployed model and clips
 ```
 
-### Project checks
+The [backend README](applications/backend/README.md) describes the API.
 
-From the repository root:
+## Limits
 
-```bash
-git diff --check
-python3 -m compileall applications/backend ml/src/fall_detection
-cd applications/frontend && npm run typecheck
-cd ../..
-bash ops/scripts/run_canonical_tests.sh all
-```
-
-These checks are the recommended validation path before a release or handover.
-
-## Dependencies
-
-Primary project dependencies include:
-
-- FastAPI backend
-- React + TypeScript frontend
-- NumPy / PyTorch / MediaPipe for the pose and inference pipeline
-- SQLite for the lightweight demo path
-- MySQL for the full persistent Docker path
-
-Dependency files:
-
-- `requirements.txt`
-- `requirements-dev.txt`
-- `requirements_server.txt`
-- `applications/frontend/package.json`
-
-Recommended toolchain versions for assessment:
-
-- Python `3.10.x`
-- Node.js `22.22.0`
-- npm `10.x`
-
-## Demo Assets
-
-If the live project is unavailable, use the local setup path above.
-
-### Evidence Notes
-
-The replay clips are the prepared demonstration clips used by the frontend
-`Replay Mode` workflow.
-
-The realtime recordings are the self-recorded realtime videos created for this
-project.
-
-Suggested demo clips:
-
-- `realtime/realtime_adl_submission.mp4`
-- `realtime/realtime_fall_submission.mp4`
-
-Recording formats in the realtime recordings folder:
-
-- `.mp4` files are trimmed versions for quick review
-- `.mov` files are full-length recordings
-
-The replay clips can be shown through the running frontend in `Monitor` ->
-`Replay Mode`, while the realtime recordings provide separate evidence for the
-realtime monitoring path.
-
-## Repository Scope
-
-This repository contains the working software artefact and the supporting code
-needed to run and verify it.
-
-Included:
-
-- runnable frontend
-- runnable backend
-- runtime configuration files
-- promoted runtime/demo assets
-- validation scripts and tests
-- training/evaluation code retained for project traceability
-
-Not required for the default demonstration path:
-
-- full retraining from raw datasets
-- raw dataset redistribution
-- external production notification credentials
-
-## Repository Layout
-
-```text
-applications/
-  backend/      FastAPI backend, runtime services, routes, and repositories
-  frontend/     React frontend, pages, hooks, and monitoring UI
-ml/             model, calibration, evaluation, and training code
-ops/            validation scripts and operational utilities
-configs/        runtime configuration and operating-point presets
-artifacts/      promoted demo assets used by the runnable system
-qa/             integration and contract-style test coverage
-```
-
-This layout separates the runnable application from the retained ML and ops
-code so the main demo path stays simple while the project remains traceable.
-
-## Datasets
-
-Supported dataset codes:
-
-- `le2i`
-- `urfd`
-- `caucafall`
-- `muvim`
-
-Dataset availability summary:
-
-- `CAUCAFall`
-  - primary benchmark and deployment-target dataset in this project
-  - not redistributed in this repository
-- `LE2i`
-  - comparative dataset
-  - not redistributed in this repository
-- `URFD`
-  - supported by the codebase
-  - not redistributed in this repository
-- `MUVIM`
-  - restricted-access exploratory dataset
-  - not redistributed in this repository
-
-## Known Limitations
-
-- this system is a focused prototype, not a fully productized care platform
-- the default quick-start path demonstrates the runnable monitoring system, not
-  full model retraining from raw datasets
-- raw datasets are not redistributed, so full reproduction requires separately
-  acquired data
-- database-backed workflows are implemented, but require SQLite or the
-  Docker/MySQL runtime mode to be configured
-- Telegram notifications and generated summaries require external credentials
-  and deployment configuration
-- SMS and phone-call escalation are not implemented in this prototype and are
-  treated as future work
-- replay mode is intended for demonstration and interface review, not as a
-  claim of clinically validated deployment
-- the system demonstrates end-to-end feasibility and core project behaviour,
-  but it is not presented as a clinically validated or deployment-ready safety
-  product
-
-## Deployment Notes
-
-The backend supports:
-
-- SQLite on a local machine
-- SQLite on a persistent Render disk
-- MySQL in Docker Compose mode
-
-Relevant configuration files:
-
-- `docker-compose.yml`
-- `Dockerfile.backend`
-- `render.yaml`
-
-For frontend Render parity checks:
-
-```bash
-make frontend-render-check
-```
+- **This is a prototype, not a medical or safety product.** It has not been tested in real care settings.
+- Text messages and phone calls are not supported.
+- The training datasets are not included. They are public research datasets (CAUCAFall, LE2i, URFD) and MUVIM, which has restricted access.
